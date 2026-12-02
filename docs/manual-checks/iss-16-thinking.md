@@ -23,5 +23,5 @@ Run these against Zotero 10.0.x with the built `.scaffold/build/claude-for-zoter
 
 - **Streaming smoothness.** Thinking renders through the same once-per-frame throttle as the Answer. Note any flicker or lag in long thinking runs.
 - **Theme.** Check the section in light and dark themes: the text should be gray and readable, failed steps red.
-- **Stopped-run time.** For a run stopped before any Answer, the "Thought for N s" time is taken when the view first sees the stop. Switching to another item and back rebuilds the pane view, so this number can grow. Record if it looks wrong.
+- **Stopped-run time.** For a run stopped before any Answer, "Thought for N s" ends at the moment the run stopped, which is stored with the turn. It should stay the same after switching to another item and back. Record if it grows.
 - **Read steps with the preference off.** Read steps are still recorded with the turn, just not shown. Turning the preference back on shows them on existing turns.
