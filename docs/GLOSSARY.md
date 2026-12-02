@@ -30,6 +30,10 @@ _Avoid_: Popup question, quick question
 Claude's reply to one question, rendered as Markdown with math.
 _Avoid_: Response, completion, output
 
+**Thinking**:
+The summary of Claude's reasoning, and the reading steps it took on the paper, while it prepared an Answer. It is shown above the Answer and never saved.
+_Avoid_: Chain of thought, reasoning log, trace
+
 **Quick Action**:
 A one-click Inline Question with a fixed wording: Explain, Define, or Explain the math.
 _Avoid_: Preset, shortcut, chip
