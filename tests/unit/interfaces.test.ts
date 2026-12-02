@@ -62,19 +62,21 @@ describe('Answer Renderer (src/core/answer-renderer)', () => {
 
 describe('preferences schema (src/core/prefs-schema)', () => {
   // Defaults from #1 "Preferences": empty CLI path means auto-detect, default
-  // model sonnet, empty About me, Answer language matches the question.
-  it('defaults the four preferences to empty CLI path, sonnet, empty About me and match', () => {
+  // model sonnet, empty About me, Answer language matches the question; #16
+  // adds Show Claude's thinking and steps, on by default.
+  it('defaults the five preferences to empty CLI path, sonnet, empty About me, match and showing thinking', () => {
     expect(PREF_DEFAULTS).toEqual({
       cliPath: '',
       defaultModel: 'sonnet',
       aboutMe: '',
       answerLanguage: 'match',
+      showThinking: true,
     });
   });
 
-  it('names exactly the cliPath, defaultModel, aboutMe and answerLanguage preference keys', () => {
+  it('names exactly the cliPath, defaultModel, aboutMe, answerLanguage and showThinking preference keys', () => {
     expect(Object.keys(PREF_KEYS).sort()).toEqual(
-      ['aboutMe', 'answerLanguage', 'cliPath', 'defaultModel'],
+      ['aboutMe', 'answerLanguage', 'cliPath', 'defaultModel', 'showThinking'],
     );
   });
 });

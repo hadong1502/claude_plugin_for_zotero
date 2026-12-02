@@ -84,6 +84,7 @@ export class ClaudeRunner {
 
       const parser = new StreamJsonParser();
       const deltas: string[] = [];
+      const stepIds = new Set<string>(); // Read tool_use ids, to match their results (#16)
       let initId: string | undefined;
       let started = false;
       let assistantErrorCode: string | undefined;
@@ -116,8 +117,28 @@ export class ClaudeRunner {
             assistantErrorCode = event.code;
           } else if (event.kind === 'read-denied') {
             this.#deniedReads = event.paths;
+          } else if (event.kind === 'thinking') {
+            yield { type: 'thinking', text: event.text };
+          } else if (event.kind === 'tool-use') {
+            // Only Reads become steps; the plugin's Claude has no other tools (#16).
+            if (event.name === 'Read') {
+              stepIds.add(event.id);
+              const { file_path: path, pages } = event.input;
+              yield {
+                type: 'step',
+                step: { id: event.id, path: String(path), pages: pages === undefined ? undefined : String(pages) },
+              };
+            }
+          } else if (event.kind === 'tool-result') {
+            if (stepIds.has(event.id)) {
+              yield {
+                type: 'step-done',
+                id: event.id,
+                ok: !event.isError,
+                error: event.isError ? event.text : undefined,
+              };
+            }
           } else if (event.kind === 'result') {
-            // Thinking, tool-use and tool-result events (#16) are not mapped yet.
             result = event;
             break outer;
           }

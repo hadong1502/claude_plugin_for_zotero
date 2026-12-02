@@ -1,7 +1,7 @@
 // Thread Store (pure, in-memory, never persisted): one Thread of Turns per
 // ThreadKey, with change notifications for the views. importExchange carries a
 // Continue in Pane exchange over as one-shot prior context for the next question.
-import type { ErrorKind, ModelAlias, StepTarget, Thread, ThreadKey, Turn } from './types';
+import type { ErrorKind, ModelAlias, StepTarget, Thread, ThreadKey, Turn, TurnThinking } from './types';
 
 export class ThreadStore {
   readonly #threads = new Map<ThreadKey, Thread>();
@@ -34,25 +34,50 @@ export class ThreadStore {
     return id;
   }
 
+  /**
+   * Appends Answer text. With `now`, the first Answer text after Thinking
+   * records when the Answer started (#16).
+   */
   appendDelta(key: ThreadKey, turnId: string, text: string, now?: number): void {
     this.#update(key, turnId, (turn) => {
       turn.answer += text;
+      if (turn.thinking && turn.thinking.answerStartedAt === undefined && now !== undefined) {
+        turn.thinking.answerStartedAt = now;
+      }
     });
   }
 
   /** Appends summarized thinking text to the turn's Thinking (#16). */
   appendThinking(key: ThreadKey, turnId: string, text: string, now: number): void {
-    throw new Error('not implemented (#16)');
+    this.#update(key, turnId, (turn) => {
+      turn.thinking ??= { parts: [], startedAt: now };
+      const last = turn.thinking.parts[turn.thinking.parts.length - 1];
+      if (last?.kind === 'text') last.text += text;
+      else turn.thinking.parts.push({ kind: 'text', text });
+    });
   }
 
   /** Adds a running Read step to the turn's Thinking (#16). */
   addStep(key: ThreadKey, turnId: string, id: string, target: StepTarget, now: number): void {
-    throw new Error('not implemented (#16)');
+    this.#update(key, turnId, (turn) => {
+      turn.thinking ??= { parts: [], startedAt: now };
+      turn.thinking.parts.push({ kind: 'step', id, target: { ...target }, status: 'running' });
+    });
   }
 
-  /** Marks a Read step done or failed (#16). */
+  /** Marks a Read step done or failed; an unknown step id is a no-op (#16). */
   settleStep(key: ThreadKey, turnId: string, id: string, ok: boolean, error?: string): void {
-    throw new Error('not implemented (#16)');
+    const turn = this.#threads.get(key)?.turns.find((t) => t.id === turnId);
+    const step = turn?.thinking?.parts.find((p) => p.kind === 'step' && p.id === id);
+    if (!step || step.kind !== 'step') return;
+    this.#update(key, turnId, () => {
+      if (ok) {
+        step.status = 'done';
+      } else {
+        step.status = 'failed';
+        if (error !== undefined) step.error = error;
+      }
+    });
   }
 
   finish(key: ThreadKey, turnId: string, sessionId: string): void {
@@ -138,13 +163,26 @@ export class ThreadStore {
 
 /**
  * A deep copy of a Thread. Not `structuredClone`: Zotero's plugin sandbox
- * has no such global (#1). Turns hold only strings and one flat `error`.
+ * has no such global (#1). Turns hold strings, one flat `error` and an
+ * optional Thinking whose step parts hold one flat target (#16).
  */
 function copyThread(thread: Thread): Thread {
   return {
     ...thread,
-    turns: thread.turns.map((turn) =>
-      turn.error ? { ...turn, error: { ...turn.error } } : { ...turn },
+    turns: thread.turns.map((turn) => {
+      const copy: Turn = { ...turn };
+      if (turn.error) copy.error = { ...turn.error };
+      if (turn.thinking) copy.thinking = copyThinking(turn.thinking);
+      return copy;
+    }),
+  };
+}
+
+function copyThinking(thinking: TurnThinking): TurnThinking {
+  return {
+    ...thinking,
+    parts: thinking.parts.map((part) =>
+      part.kind === 'step' ? { ...part, target: { ...part.target } } : { ...part },
     ),
   };
 }

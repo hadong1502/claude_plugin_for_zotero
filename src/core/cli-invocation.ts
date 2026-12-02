@@ -44,6 +44,9 @@ export function buildCliArgs(request: ClaudeRequest, options?: { workdir?: strin
     request.systemPrompt,
     '--model',
     request.model,
+    // Without it the CLI streams empty thinking text; no --thinking flag, so
+    // thinking stays adaptive (#16).
+    ...(request.showThinking === true ? ['--thinking-display', 'summarized'] : []),
     ...(request.resumeSessionId ? ['--resume', request.resumeSessionId] : []),
     ...toolFlags,
   ];

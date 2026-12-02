@@ -4,6 +4,7 @@
 // deltas never reach a cleared Thread (#4).
 import { buildQuestion } from './context-builder';
 import { canReadPdfPath, resolvePaperContext } from './paper-context';
+import { classifyRead } from './thinking-view';
 import type { ThreadStore } from './thread-store';
 import type {
   AnswerEvent,
@@ -108,6 +109,7 @@ export class AskController {
         store.stop(key, turnId);
         return;
       }
+      const { showThinking, ...answerSettings } = this.#deps.settings();
       const built = buildQuestion({
         item,
         question: text,
@@ -116,13 +118,16 @@ export class AskController {
         // Continue in Pane (#10): a held inline exchange goes with this question only.
         priorExchange: store.takePriorExchange(key),
         ...paperInput,
-        ...this.#deps.settings(),
+        ...answerSettings,
       });
       const request: ClaudeRequest = {
         ...built,
         model,
         resumeSessionId: store.get(key).sessionId,
+        ...(showThinking === true ? { showThinking: true } : {}),
       };
+      // Read steps are worded against the paper files chosen for this run (#16).
+      const paperFiles = { textPath: paperInput.textPath, pdfPath: paperInput.pdfPath };
 
       try {
         const runner = await runnerReady;
@@ -142,7 +147,7 @@ export class AskController {
         try {
           for await (const event of runner.ask(request)) {
             if (run.discarded) return;
-            if (this.#apply(key, turnId, event)) return;
+            if (this.#apply(key, turnId, event, paperFiles)) return;
           }
         } finally {
           this.#rememberDenials(runner, request.readableFiles);
@@ -208,13 +213,33 @@ export class AskController {
   }
 
   /** Applies one event; returns true when it ends the turn. */
-  #apply(key: ThreadKey, turnId: string, event: AnswerEvent): boolean {
+  #apply(
+    key: ThreadKey,
+    turnId: string,
+    event: AnswerEvent,
+    paper: { textPath?: string; pdfPath?: string },
+  ): boolean {
     const { store } = this.#deps;
     switch (event.type) {
       case 'started':
         return false;
       case 'delta':
-        store.appendDelta(key, turnId, event.text);
+        store.appendDelta(key, turnId, event.text, this.#now());
+        return false;
+      case 'thinking':
+        store.appendThinking(key, turnId, event.text, this.#now());
+        return false;
+      case 'step':
+        store.addStep(
+          key,
+          turnId,
+          event.step.id,
+          classifyRead(event.step.path, event.step.pages, paper),
+          this.#now(),
+        );
+        return false;
+      case 'step-done':
+        store.settleStep(key, turnId, event.id, event.ok, event.error);
         return false;
       case 'done':
         store.finish(key, turnId, event.sessionId);
@@ -223,10 +248,12 @@ export class AskController {
         if (event.kind === 'cancelled') store.stop(key, turnId);
         else store.fail(key, turnId, event.kind, event.message);
         return true;
-      default:
-        // Thinking events (#16): not handled yet.
-        return false;
     }
+  }
+
+  /** The injected clock for Thinking times (#16). */
+  #now(): number {
+    return this.#deps.now ? this.#deps.now() : Date.now();
   }
 
   stop(key: ThreadKey): void {
