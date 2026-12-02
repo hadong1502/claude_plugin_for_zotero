@@ -16,24 +16,30 @@ export class StreamJsonParser {
   private buffer = '';
   /** tool_use ids already emitted; the CLI can repeat an assistant message (#16). */
   private readonly seenToolUses = new Set<string>();
+  /** Thinking state of this run: a later block's first text gets a paragraph break (#16). */
+  private readonly thinking = { seen: false, newBlock: false };
 
   /** Returns the events completed by this chunk, in order. */
   push(chunk: string): ParsedEvent[] {
     this.buffer += chunk;
     const lines = this.buffer.split('\n');
     this.buffer = lines.pop() ?? '';
-    return lines.flatMap((line) => parseLine(line, this.seenToolUses));
+    return lines.flatMap((line) => parseLine(line, this.seenToolUses, this.thinking));
   }
 
   /** Flushes a final line without a trailing newline. */
   end(): ParsedEvent[] {
     const rest = this.buffer;
     this.buffer = '';
-    return parseLine(rest, this.seenToolUses);
+    return parseLine(rest, this.seenToolUses, this.thinking);
   }
 }
 
-function parseLine(rawLine: string, seenToolUses: Set<string>): ParsedEvent[] {
+function parseLine(
+  rawLine: string,
+  seenToolUses: Set<string>,
+  thinking: { seen: boolean; newBlock: boolean },
+): ParsedEvent[] {
   const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
   if (line.trim() === '') return [];
   let json: unknown;
@@ -53,6 +59,10 @@ function parseLine(rawLine: string, seenToolUses: Set<string>): ParsedEvent[] {
     case 'stream_event': {
       const inner = event.event;
       const delta = inner?.delta;
+      if (inner?.type === 'content_block_start' && inner.content_block?.type === 'thinking') {
+        thinking.newBlock = thinking.seen;
+        return [];
+      }
       if (inner?.type !== 'content_block_delta') return [];
       if (delta?.type === 'text_delta' && typeof delta.text === 'string') {
         return [{ kind: 'text', text: delta.text }];
@@ -60,7 +70,12 @@ function parseLine(rawLine: string, seenToolUses: Set<string>): ParsedEvent[] {
       // Summarized thinking (#16); empty deltas (no --thinking-display) and
       // signature deltas carry nothing to show.
       if (delta?.type === 'thinking_delta' && typeof delta.thinking === 'string' && delta.thinking !== '') {
-        return [{ kind: 'thinking', text: delta.thinking }];
+        const text = thinking.newBlock ? `
+
+${delta.thinking}` : delta.thinking;
+        thinking.newBlock = false;
+        thinking.seen = true;
+        return [{ kind: 'thinking', text }];
       }
       return [];
     }
