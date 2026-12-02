@@ -1,6 +1,6 @@
 // Thinking view (#16): pure wording for a turn's Thinking section: what each
 // Read step was reading, its line, the section title and the collapsed summary.
-import type { StepTarget, ThinkingPart, TurnThinking } from './types';
+import type { StepTarget, ThinkingPart, Turn, TurnThinking } from './types';
 
 type StepPart = Extract<ThinkingPart, { kind: 'step' }>;
 
@@ -58,6 +58,16 @@ export function stepLine(part: StepPart): string {
   if (role === 'text') return "Reading the paper's text";
   if (role === 'pdf') return pages !== undefined ? `Looking at ${pagesText(pages)} of the PDF` : 'Reading the PDF';
   return `Trying to read ${fileName}`;
+}
+
+/**
+ * Whether the section is open (#16): open while the turn streams with no
+ * Answer text, collapsed once the Answer starts or the turn ends. `userOpen`,
+ * the user's last toggle for this turn, wins when given.
+ */
+export function thinkingOpen(turn: Pick<Turn, 'answer' | 'status'>, userOpen?: boolean): boolean {
+  if (userOpen !== undefined) return userOpen;
+  return turn.status === 'streaming' && turn.answer === '';
 }
 
 /** The section title (#16). */

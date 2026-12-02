@@ -85,7 +85,12 @@ export function registerReaderPopup(): void {
         const workdir = await ensureCliWorkdir();
         return new ClaudeRunner(createSubprocessPort(), { cliPath, workdir });
       },
-      settings: () => ({ aboutMe: getPref('aboutMe'), answerLanguage: getPref('answerLanguage') }),
+      settings: () => ({
+        aboutMe: getPref('aboutMe'),
+        answerLanguage: getPref('answerLanguage'),
+        // #16: ask the CLI for thinking summaries only when the section is shown.
+        showThinking: getPref('showThinking'),
+      }),
     });
     const handler: PopupHandler = (event) => guard(() => onSelectionPopup(event));
     const menuHandler: AnnotationMenuHandler = (event) => guard(() => onAnnotationMenu(event));
@@ -204,6 +209,7 @@ function openCardWith(
     saveNote: async (turn) => saveAnswerNote(await noteItemOf(attachment), turn),
     saveAnnotation: saveToPdf,
     continueInPane: (exchange) => continueInPane(attachment, exchange, reader.tabID),
+    showThinking: () => getPref('showThinking'),
   });
 }
 

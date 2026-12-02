@@ -70,7 +70,12 @@ export function registerClaudePane(): void {
         const workdir = await ensureCliWorkdir();
         return new ClaudeRunner(createSubprocessPort(), { cliPath, workdir });
       },
-      settings: () => ({ aboutMe: getPref('aboutMe'), answerLanguage: getPref('answerLanguage') }),
+      settings: () => ({
+        aboutMe: getPref('aboutMe'),
+        answerLanguage: getPref('answerLanguage'),
+        // #16: ask the CLI for thinking summaries only when the section is shown.
+        showThinking: getPref('showThinking'),
+      }),
     });
     const views = new WeakMap<Element, ClaudePaneView>();
     const viewDeps = {
@@ -83,6 +88,7 @@ export function registerClaudePane(): void {
         saveAnswerNote(await threadItem(key), turn),
       saveThreadNote: async (key: ThreadKey, thread: Thread) =>
         saveThreadNote(await threadItem(key), thread),
+      showThinking: () => getPref('showThinking'),
     };
 
     const sectionKey = Zotero.ItemPaneManager.registerSection({
