@@ -19,11 +19,15 @@ import type {
   PaperContextMode,
   QuestionInput,
   QuickAction,
+  ReadStep,
   SelectionContext,
+  StepTarget,
   Thread,
   ThreadKey,
+  ThinkingPart,
   Turn,
   TurnStatus,
+  TurnThinking,
 } from '../../src/core/types';
 import type { ProcessPort, RunningProcess } from '../../src/core/process-port';
 
@@ -41,14 +45,59 @@ describe('shared types (src/core/types)', () => {
     >();
   });
 
-  it('AnswerEvent is the started, delta, done or error event', () => {
+  // #16 deliberately adds the thinking, step and step-done events.
+  it('AnswerEvent is the started, delta, done, error, thinking, step or step-done event', () => {
     type Subject = import('../../src/core/types').AnswerEvent;
     expectTypeOf<Subject>().toEqualTypeOf<
       | { type: 'started'; sessionId: string }
       | { type: 'delta'; text: string }
       | { type: 'done'; text: string; sessionId: string }
       | { type: 'error'; kind: ErrorKind; message: string }
+      | { type: 'thinking'; text: string }
+      | { type: 'step'; step: ReadStep }
+      | { type: 'step-done'; id: string; ok: boolean; error?: string }
     >();
+  });
+
+  // #16: a Read the CLI ran.
+  it('ReadStep carries id, path and optional pages', () => {
+    type Subject = import('../../src/core/types').ReadStep;
+    expectTypeOf<Subject>().toEqualTypeOf<{ id: string; path: string; pages?: string }>();
+  });
+
+  // #16: what a Read step was reading.
+  it('StepTarget carries a text, pdf or other role, a file name and optional pages', () => {
+    type Subject = import('../../src/core/types').StepTarget;
+    expectTypeOf<Subject>().toEqualTypeOf<{
+      role: 'text' | 'pdf' | 'other';
+      fileName: string;
+      pages?: string;
+    }>();
+  });
+
+  // #16: a thinking text run or a Read step.
+  it('ThinkingPart is a text part or a step part', () => {
+    type Subject = import('../../src/core/types').ThinkingPart;
+    expectTypeOf<Subject>().toEqualTypeOf<
+      | { kind: 'text'; text: string }
+      | {
+          kind: 'step';
+          id: string;
+          target: StepTarget;
+          status: 'running' | 'done' | 'failed';
+          error?: string;
+        }
+    >();
+  });
+
+  // #16: a turn's Thinking.
+  it('TurnThinking carries parts, a start time and an optional Answer start time', () => {
+    type Subject = import('../../src/core/types').TurnThinking;
+    expectTypeOf<Subject>().toEqualTypeOf<{
+      parts: ThinkingPart[];
+      startedAt: number;
+      answerStartedAt?: number;
+    }>();
   });
 
   it('ContentBlock is a text block or a base64 PNG image block', () => {
@@ -59,7 +108,8 @@ describe('shared types (src/core/types)', () => {
     >();
   });
 
-  it('ClaudeRequest carries content, model, system prompt, optional resume id and readable files', () => {
+  // #16 deliberately adds the optional showThinking flag.
+  it('ClaudeRequest carries content, model, system prompt, optional resume id, readable files and optional showThinking', () => {
     type Subject = import('../../src/core/types').ClaudeRequest;
     expectTypeOf<Subject>().toEqualTypeOf<{
       content: ContentBlock[];
@@ -67,6 +117,7 @@ describe('shared types (src/core/types)', () => {
       systemPrompt: string;
       resumeSessionId?: string;
       readableFiles: string[];
+      showThinking?: boolean;
     }>();
   });
 
@@ -137,7 +188,8 @@ describe('shared types (src/core/types)', () => {
     expectTypeOf<Subject>().toEqualTypeOf<'streaming' | 'done' | 'stopped' | 'error'>();
   });
 
-  it('Turn carries id, question, answer, model, status, source and optional error', () => {
+  // #16 deliberately adds the optional Thinking.
+  it('Turn carries id, question, answer, model, status, source, optional error and optional thinking', () => {
     type Subject = import('../../src/core/types').Turn;
     expectTypeOf<Subject>().toEqualTypeOf<{
       id: string;
@@ -147,6 +199,7 @@ describe('shared types (src/core/types)', () => {
       status: TurnStatus;
       source: 'pane' | 'inline';
       error?: { kind: ErrorKind; message: string };
+      thinking?: TurnThinking;
     }>();
   });
 
@@ -252,10 +305,33 @@ describe('Thread Store (src/core/thread-store)', () => {
     >();
   });
 
-  it('ThreadStore.appendDelta takes key, turn id and text', () => {
+  // #16 deliberately adds the optional clock reading.
+  it('ThreadStore.appendDelta takes key, turn id, text and an optional time', () => {
     type Subject = import('../../src/core/thread-store').ThreadStore['appendDelta'];
     expectTypeOf<Subject>().toEqualTypeOf<
-      (key: ThreadKey, turnId: string, text: string) => void
+      (key: ThreadKey, turnId: string, text: string, now?: number) => void
+    >();
+  });
+
+  // #16: Thinking operations.
+  it('ThreadStore.appendThinking takes key, turn id, text and time', () => {
+    type Subject = import('../../src/core/thread-store').ThreadStore['appendThinking'];
+    expectTypeOf<Subject>().toEqualTypeOf<
+      (key: ThreadKey, turnId: string, text: string, now: number) => void
+    >();
+  });
+
+  it('ThreadStore.addStep takes key, turn id, step id, target and time', () => {
+    type Subject = import('../../src/core/thread-store').ThreadStore['addStep'];
+    expectTypeOf<Subject>().toEqualTypeOf<
+      (key: ThreadKey, turnId: string, id: string, target: StepTarget, now: number) => void
+    >();
+  });
+
+  it('ThreadStore.settleStep takes key, turn id, step id, outcome and optional error', () => {
+    type Subject = import('../../src/core/thread-store').ThreadStore['settleStep'];
+    expectTypeOf<Subject>().toEqualTypeOf<
+      (key: ThreadKey, turnId: string, id: string, ok: boolean, error?: string) => void
     >();
   });
 
@@ -321,11 +397,50 @@ describe('Answer Renderer (src/core/answer-renderer)', () => {
 });
 
 describe('preferences schema (src/core/prefs-schema)', () => {
-  it('PrefName is cliPath, defaultModel, aboutMe or answerLanguage', () => {
+  // #16 deliberately adds showThinking.
+  it('PrefName is cliPath, defaultModel, aboutMe, answerLanguage or showThinking', () => {
     type Subject = import('../../src/core/prefs-schema').PrefName;
     expectTypeOf<Subject>().toEqualTypeOf<
-      'cliPath' | 'defaultModel' | 'aboutMe' | 'answerLanguage'
+      'cliPath' | 'defaultModel' | 'aboutMe' | 'answerLanguage' | 'showThinking'
     >();
+  });
+});
+
+describe('Thinking view (src/core/thinking-view)', () => {
+  // #16: pure wording for the Thinking section.
+  it('classifyRead takes a path, optional pages and the paper paths and returns a StepTarget', () => {
+    type Subject = typeof import('../../src/core/thinking-view').classifyRead;
+    expectTypeOf<Subject>().toEqualTypeOf<
+      (
+        path: string,
+        pages: string | undefined,
+        paper: { textPath?: string; pdfPath?: string },
+      ) => StepTarget
+    >();
+  });
+
+  it('failureReason turns an error into a string', () => {
+    type Subject = typeof import('../../src/core/thinking-view').failureReason;
+    expectTypeOf<Subject>().toEqualTypeOf<(error: string) => string>();
+  });
+
+  it('stepLine turns a step part into a string', () => {
+    type Subject = typeof import('../../src/core/thinking-view').stepLine;
+    expectTypeOf<Subject>().toEqualTypeOf<
+      (part: Extract<ThinkingPart, { kind: 'step' }>) => string
+    >();
+  });
+
+  it('thinkingTitle returns Thinking or Thinking and steps', () => {
+    type Subject = typeof import('../../src/core/thinking-view').thinkingTitle;
+    expectTypeOf<Subject>().toEqualTypeOf<
+      (t: TurnThinking) => 'Thinking' | 'Thinking and steps'
+    >();
+  });
+
+  it('thinkingSummary takes the Thinking and the time and returns a string', () => {
+    type Subject = typeof import('../../src/core/thinking-view').thinkingSummary;
+    expectTypeOf<Subject>().toEqualTypeOf<(t: TurnThinking, now: number) => string>();
   });
 });
 

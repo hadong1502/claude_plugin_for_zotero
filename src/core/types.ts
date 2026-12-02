@@ -17,7 +17,39 @@ export type AnswerEvent =
   | { type: 'started'; sessionId: string }
   | { type: 'delta'; text: string }
   | { type: 'done'; text: string; sessionId: string }
-  | { type: 'error'; kind: ErrorKind; message: string };
+  | { type: 'error'; kind: ErrorKind; message: string }
+  // Thinking (#16): summarized reasoning and the Read steps Claude takes.
+  | { type: 'thinking'; text: string }
+  | { type: 'step'; step: ReadStep }
+  | { type: 'step-done'; id: string; ok: boolean; error?: string };
+
+/** A Read the CLI ran, as reported by the stream (#16). */
+export interface ReadStep {
+  id: string;
+  path: string;
+  pages?: string;
+}
+
+/** What a Read step was reading, decided against the run's paper files (#16). */
+export interface StepTarget {
+  role: 'text' | 'pdf' | 'other';
+  fileName: string;
+  pages?: string;
+}
+
+/** One part of a turn's Thinking (#16): a thinking text run or a Read step. */
+export type ThinkingPart =
+  | { kind: 'text'; text: string }
+  | { kind: 'step'; id: string; target: StepTarget; status: 'running' | 'done' | 'failed'; error?: string };
+
+/** A turn's Thinking (#16, docs/GLOSSARY.md). */
+export interface TurnThinking {
+  parts: ThinkingPart[];
+  /** ms timestamp of the first part. */
+  startedAt: number;
+  /** ms timestamp of the first Answer text after the first part; absent until then. */
+  answerStartedAt?: number;
+}
 
 /** A prompt content block: text, or a base64-encoded PNG picture. */
 export type ContentBlock =
@@ -33,6 +65,8 @@ export interface ClaudeRequest {
   resumeSessionId?: string;
   /** Absolute paths Claude may Read: none, or the paper's text file and/or its PDF (#8, #11). */
   readableFiles: string[];
+  /** Ask the CLI for summarized thinking (#16). */
+  showThinking?: boolean;
 }
 
 /** Whether, and how, Claude reads the paper (Paper Context). */
@@ -97,6 +131,8 @@ export interface Turn {
   status: TurnStatus;
   source: 'pane' | 'inline';
   error?: { kind: ErrorKind; message: string };
+  /** Claude's Thinking for this turn (#16); never saved. */
+  thinking?: TurnThinking;
 }
 
 /** A running conversation with Claude about one item. */

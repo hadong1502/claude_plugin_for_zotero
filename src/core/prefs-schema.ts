@@ -14,6 +14,8 @@ export interface PrefValues {
   aboutMe: string;
   /** Answer language; `match` means the question's language. */
   answerLanguage: string;
+  /** Show Claude's thinking and steps above each Answer (#16). */
+  showThinking: boolean;
 }
 
 export const PREF_DEFAULTS: Readonly<PrefValues> = {
@@ -21,6 +23,7 @@ export const PREF_DEFAULTS: Readonly<PrefValues> = {
   defaultModel: 'sonnet',
   aboutMe: '',
   answerLanguage: 'match',
+  showThinking: true,
 };
 
 export type PrefName = keyof typeof PREF_DEFAULTS;
@@ -31,4 +34,5 @@ export const PREF_KEYS: Readonly<Record<PrefName, string>> = {
   defaultModel: `${PREF_PREFIX}.defaultModel`,
   aboutMe: `${PREF_PREFIX}.aboutMe`,
   answerLanguage: `${PREF_PREFIX}.answerLanguage`,
+  showThinking: `${PREF_PREFIX}.showThinking`,
 };

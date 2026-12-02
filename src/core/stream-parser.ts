@@ -6,7 +6,11 @@ export type ParsedEvent =
   | { kind: 'text'; text: string }
   | { kind: 'assistant-error'; code: string }
   | { kind: 'read-denied'; paths: string[] }
-  | { kind: 'result'; isError: boolean; text: string; sessionId?: string; errors: string[] };
+  | { kind: 'result'; isError: boolean; text: string; sessionId?: string; errors: string[] }
+  // #16: summarized thinking, tool calls and their results.
+  | { kind: 'thinking'; text: string }
+  | { kind: 'tool-use'; id: string; name: string; input: Record<string, unknown> }
+  | { kind: 'tool-result'; id: string; isError: boolean; text: string };
 
 export class StreamJsonParser {
   private buffer = '';

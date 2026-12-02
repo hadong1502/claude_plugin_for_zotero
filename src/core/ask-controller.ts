@@ -48,7 +48,9 @@ export interface AskControllerDeps {
   store: ThreadStore;
   /** null = no CLI found. */
   createRunner(): Promise<RunnerLike | null>;
-  settings(): { aboutMe: string; answerLanguage: string };
+  settings(): { aboutMe: string; answerLanguage: string; showThinking?: boolean };
+  /** The clock for Thinking timestamps (#16); defaults to `Date.now`. */
+  now?(): number;
 }
 
 interface Run {
@@ -221,6 +223,9 @@ export class AskController {
         if (event.kind === 'cancelled') store.stop(key, turnId);
         else store.fail(key, turnId, event.kind, event.message);
         return true;
+      default:
+        // Thinking events (#16): not handled yet.
+        return false;
     }
   }
 

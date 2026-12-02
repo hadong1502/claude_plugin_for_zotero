@@ -1,7 +1,7 @@
 // Thread Store (pure, in-memory, never persisted): one Thread of Turns per
 // ThreadKey, with change notifications for the views. importExchange carries a
 // Continue in Pane exchange over as one-shot prior context for the next question.
-import type { ErrorKind, ModelAlias, Thread, ThreadKey, Turn } from './types';
+import type { ErrorKind, ModelAlias, StepTarget, Thread, ThreadKey, Turn } from './types';
 
 export class ThreadStore {
   readonly #threads = new Map<ThreadKey, Thread>();
@@ -34,10 +34,25 @@ export class ThreadStore {
     return id;
   }
 
-  appendDelta(key: ThreadKey, turnId: string, text: string): void {
+  appendDelta(key: ThreadKey, turnId: string, text: string, now?: number): void {
     this.#update(key, turnId, (turn) => {
       turn.answer += text;
     });
+  }
+
+  /** Appends summarized thinking text to the turn's Thinking (#16). */
+  appendThinking(key: ThreadKey, turnId: string, text: string, now: number): void {
+    throw new Error('not implemented (#16)');
+  }
+
+  /** Adds a running Read step to the turn's Thinking (#16). */
+  addStep(key: ThreadKey, turnId: string, id: string, target: StepTarget, now: number): void {
+    throw new Error('not implemented (#16)');
+  }
+
+  /** Marks a Read step done or failed (#16). */
+  settleStep(key: ThreadKey, turnId: string, id: string, ok: boolean, error?: string): void {
+    throw new Error('not implemented (#16)');
   }
 
   finish(key: ThreadKey, turnId: string, sessionId: string): void {

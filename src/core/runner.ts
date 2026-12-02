@@ -116,7 +116,8 @@ export class ClaudeRunner {
             assistantErrorCode = event.code;
           } else if (event.kind === 'read-denied') {
             this.#deniedReads = event.paths;
-          } else {
+          } else if (event.kind === 'result') {
+            // Thinking, tool-use and tool-result events (#16) are not mapped yet.
             result = event;
             break outer;
           }
