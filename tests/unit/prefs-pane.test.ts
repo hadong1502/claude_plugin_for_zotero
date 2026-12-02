@@ -110,6 +110,15 @@ describe('preferences pane markup (addon/content/preferences.xhtml)', () => {
     }
   });
 
+  it("binds a \"Show Claude's thinking and steps\" checkbox in the Answers group to showThinking (#16)", () => {
+    const answers = markup.slice(markup.indexOf('<html:h2>Answers</html:h2>'), markup.indexOf('<html:h2>About me</html:h2>'));
+    const checkbox = answers.match(/<checkbox\b[^>]*>/)?.[0] ?? '';
+    expect([
+      checkbox.includes(`preference="${PREF_KEYS.showThinking}"`),
+      checkbox.includes(`label="Show Claude's thinking and steps"`),
+    ]).toEqual([true, true]);
+  });
+
   it('offers Haiku, Sonnet and Opus as default models', () => {
     const values = [...markup.matchAll(/<menuitem[^>]*value="([^"]+)"/g)].map((m) => m[1]);
     expect(values).toEqual(['haiku', 'sonnet', 'opus']);

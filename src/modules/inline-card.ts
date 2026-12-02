@@ -8,7 +8,9 @@
 // only by pressing a button, or continued in the Claude Pane (#10), which
 // carries the question, its Answer and its session into the item's Thread and
 // closes the card. The card's "Use full paper" toggle (#8) starts unchecked
-// and goes with every question, Quick Actions included.
+// and goes with every question, Quick Actions included. Above the Answer a
+// Thinking section (#16) shows Claude's summarized thinking and Read steps,
+// rendered as plain text.
 import { cardSaveButton } from '../core/annotation-question';
 import type { AskController, PaperSource } from '../core/ask-controller';
 import { renderAnswerHtml } from '../core/answer-renderer';
@@ -30,6 +32,7 @@ import type {
 } from '../core/types';
 import { INLINE_CARD_CSS } from './inline-card-css';
 import { SaveButton } from './save-button';
+import { ThinkingSection } from './thinking-section';
 
 const MODELS: ReadonlyArray<readonly [ModelAlias, string]> = [
   ['haiku', 'Haiku'],
@@ -104,6 +107,8 @@ export interface InlineCardDeps {
    * returns whether it was imported (the card then closes).
    */
   continueInPane(exchange: ContinuedExchange): boolean;
+  /** The showThinking preference (#16), read at each render. */
+  showThinking(): boolean;
 }
 
 export class InlineCard {
@@ -117,6 +122,8 @@ export class InlineCard {
   readonly #body: HTMLElement;
   readonly #question: HTMLElement;
   readonly #answer: HTMLElement;
+  /** The shown turn's Thinking (#16); replaced with each new turn. */
+  #thinking: ThinkingSection;
   readonly #status: HTMLElement;
   readonly #saves: HTMLElement;
   readonly #saveNote: SaveButton;
@@ -135,7 +142,8 @@ export class InlineCard {
   #turnId: string | null = null;
   #renderedAnswer: string | null = null;
   #renderedStatus: TurnStatus | null = null;
-  #pendingAnswer = '';
+  /** The streaming turn waiting for the pending animation frame. */
+  #pendingTurn: Turn | null = null;
   #answerFrame: number | null = null;
   #placeFrame: number | null = null;
 
@@ -184,6 +192,7 @@ export class InlineCard {
     this.#body.hidden = true;
     this.#question = this.#el('div', 'cfz-card-question');
     this.#answer = this.#el('div', 'cfz-card-answer');
+    this.#thinking = this.#newThinking();
     this.#status = this.#el('div', 'cfz-card-status');
     this.#saveNote = new SaveButton(
       this.#el('button', 'cfz-card-save-note'),
@@ -208,7 +217,7 @@ export class InlineCard {
     this.#saves.append(this.#saveNote.element);
     if (saveToPdf !== 'none') this.#saves.append(this.#saveAnnotation.element);
     this.#saves.append(this.#continue);
-    this.#body.append(this.#question, this.#answer, this.#status, this.#saves);
+    this.#body.append(this.#question, this.#thinking.element, this.#answer, this.#status, this.#saves);
     // Links in Answers never navigate the reader; allowed ones open in the
     // system browser.
     this.#body.addEventListener('click', (event) => this.#onLinkClick(event));
@@ -425,7 +434,10 @@ export class InlineCard {
     this.#turnId = turnId;
     this.#renderedAnswer = null;
     this.#renderedStatus = null;
-    this.#pendingAnswer = '';
+    // A new turn starts with a fresh section, so its toggle is per turn (#16).
+    const thinking = this.#newThinking();
+    this.#thinking.element.replaceWith(thinking.element);
+    this.#thinking = thinking;
     this.#answer.replaceChildren();
     this.#answer.style.whiteSpace = '';
     setText(this.#question, '');
@@ -440,14 +452,18 @@ export class InlineCard {
   #updateAnswer(turn: Turn): void {
     const statusChanged = turn.status !== this.#renderedStatus;
     const answerChanged = turn.answer !== this.#renderedAnswer;
-    if (!statusChanged && !answerChanged) return;
 
     if (turn.status === 'streaming') {
-      if (answerChanged) this.#scheduleAnswer(turn.answer);
+      // Thinking streams while the Answer is still empty, so every change
+      // goes through the frame (#16).
+      this.#scheduleStreaming(turn, answerChanged);
     } else {
-      // A final status renders at once; a pending frame would be stale.
-      this.#cancelAnswerFrame();
-      this.#renderAnswer(turn.answer, turn.status);
+      if (statusChanged || answerChanged || this.#pendingTurn !== null) {
+        // A final status renders at once; a pending frame would be stale.
+        this.#cancelAnswerFrame();
+        this.#renderAnswer(turn.answer, turn.status);
+      }
+      this.#thinking.update(turn, this.#deps.showThinking(), Date.now());
     }
 
     if (statusChanged) {
@@ -461,23 +477,40 @@ export class InlineCard {
     }
   }
 
-  /** Renders a streaming Answer at most once per animation frame, with its latest text. */
-  #scheduleAnswer(answer: string): void {
-    this.#pendingAnswer = answer;
+  /**
+   * Renders a streaming turn (its Answer and its Thinking, #16) at most once
+   * per animation frame, with its latest state.
+   */
+  #scheduleStreaming(turn: Turn, answerChanged: boolean): void {
+    this.#pendingTurn = turn;
+    // The empty-Answer placeholder is plain text, so it needs no frame.
+    if (answerChanged && turn.answer === '') this.#renderAnswer('', 'streaming');
     if (this.#answerFrame !== null) return;
     const win = this.#doc.defaultView;
-    // The empty-Answer placeholder is plain text, so it needs no frame.
-    if (answer === '' || !win) {
-      this.#renderAnswer(answer, 'streaming');
+    if (!win) {
+      this.#renderPending();
       return;
     }
     this.#answerFrame = win.requestAnimationFrame(() => {
       this.#answerFrame = null;
-      if (!this.#closed) this.#renderAnswer(this.#pendingAnswer, 'streaming');
+      if (!this.#closed) this.#renderPending();
     });
   }
 
+  #renderPending(): void {
+    const turn = this.#pendingTurn;
+    this.#pendingTurn = null;
+    if (!turn) return;
+    this.#renderAnswer(turn.answer, 'streaming');
+    this.#thinking.update(turn, this.#deps.showThinking(), Date.now());
+  }
+
+  #newThinking(): ThinkingSection {
+    return new ThinkingSection((tag, className) => this.#el(tag, className), 'cfz-card-thinking');
+  }
+
   #cancelAnswerFrame(): void {
+    this.#pendingTurn = null;
     if (this.#answerFrame === null) return;
     this.#doc.defaultView?.cancelAnimationFrame(this.#answerFrame);
     this.#answerFrame = null;

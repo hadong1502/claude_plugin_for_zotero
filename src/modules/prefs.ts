@@ -7,6 +7,8 @@ import type { ModelAlias } from '../core/types';
 const MODEL_ALIASES: readonly ModelAlias[] = ['haiku', 'sonnet', 'opus'];
 
 function isValid<K extends PrefName>(name: K, value: unknown): value is PrefValues[K] {
+  // The one boolean preference (#16); a non-boolean reads as its default.
+  if (name === 'showThinking') return typeof value === 'boolean';
   if (typeof value !== 'string') return false;
   if (name === 'defaultModel') return (MODEL_ALIASES as readonly string[]).includes(value);
   return true;

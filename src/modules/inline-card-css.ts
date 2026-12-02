@@ -2,7 +2,7 @@
 // principal, so the card's CSS goes inline in a <style> element there rather
 // than in a chrome:// sheet. Every rule is scoped under the .cfz-card prefix so
 // the reader's own UI is untouched. Colours use the reader's theme variables,
-// with fallbacks. The Answer rules mirror addon/content/pane.css.
+// with fallbacks. The Answer and Thinking (#16) rules mirror addon/content/pane.css.
 
 export const INLINE_CARD_CSS = `
 .cfz-card-mark {
@@ -156,6 +156,59 @@ export const INLINE_CARD_CSS = `
 .cfz-card .cfz-card-model[aria-pressed="true"] {
   background: var(--accent-blue, Highlight);
   color: #fff;
+}
+.cfz-card-thinking {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--fill-secondary, GrayText);
+}
+.cfz-card-thinking[hidden],
+.cfz-card-thinking-body[hidden] {
+  display: none;
+}
+.cfz-card .cfz-card-thinking-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: start;
+  cursor: pointer;
+}
+.cfz-card .cfz-card-thinking-toggle:hover:not(:disabled) {
+  background: transparent;
+  color: var(--fill-primary, CanvasText);
+}
+.cfz-card-thinking-arrow {
+  flex: none;
+}
+.cfz-card-thinking-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cfz-card-thinking-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--fill-quinary, rgba(0, 0, 0, 0.15));
+}
+.cfz-card-thinking-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cfz-card-thinking-step {
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.cfz-card-thinking-step-failed {
+  color: var(--accent-red, #d00);
 }
 .cfz-card-answer {
   overflow-wrap: anywhere;

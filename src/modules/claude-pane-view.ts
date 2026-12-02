@@ -5,7 +5,8 @@
 // Markdown with math (#6), inserted only as sanitised fragments. Answers and
 // the whole Thread can be saved as notes (#9), only by pressing a button. The
 // "Use full paper" toggle (#8) belongs to the view, starts unchecked and is
-// never saved.
+// never saved. Above each Answer a Thinking section (#16) shows Claude's
+// summarized thinking and Read steps, rendered as plain text.
 import type { AskController, PaperSource } from '../core/ask-controller';
 import { renderAnswerHtml } from '../core/answer-renderer';
 import { errorCopy } from '../core/failure';
@@ -16,6 +17,7 @@ import { isSaveableTurn, saveableTurns } from '../core/saving';
 import type { ThreadStore } from '../core/thread-store';
 import type { ModelAlias, Thread, ThreadKey, Turn, TurnStatus } from '../core/types';
 import { SaveButton } from './save-button';
+import { ThinkingSection } from './thinking-section';
 
 const HTML_NS = 'http://www.w3.org/1999/xhtml';
 
@@ -44,6 +46,8 @@ export interface ClaudePaneViewDeps {
   saveAnswerNote(key: ThreadKey, turn: Turn): Promise<unknown>;
   /** Saves the Thread's saveable turns as one note of its item. */
   saveThreadNote(key: ThreadKey, thread: Thread): Promise<unknown>;
+  /** The showThinking preference (#16), read at each render. */
+  showThinking(): boolean;
 }
 
 interface TurnElements {
@@ -51,13 +55,15 @@ interface TurnElements {
   question: HTMLElement;
   answer: HTMLElement;
   status: HTMLElement;
+  /** The Thinking section above the Answer (#16); keeps this turn's toggle. */
+  thinking: ThinkingSection;
   /** "Save as note", shown once the turn can be saved. */
   save: SaveButton;
   /** The Answer text and status last rendered; null before the first render. */
   renderedAnswer: string | null;
   renderedStatus: TurnStatus | null;
-  /** The Answer text waiting for the pending animation frame. */
-  pendingAnswer: string;
+  /** The streaming turn waiting for the pending animation frame. */
+  pendingTurn: Turn | null;
   /** requestAnimationFrame handle of a pending streaming render, or null. */
   frame: number | null;
 }
@@ -294,16 +300,18 @@ export class ClaudePaneView {
     );
     save.element.hidden = true;
     save.element.style.alignSelf = 'flex-start';
-    root.append(question, answer, status, save.element);
+    const thinking = new ThinkingSection((tag, className) => this.#html(tag, className), 'claude-pane-thinking');
+    root.append(question, thinking.element, answer, status, save.element);
     return {
       root,
       question,
       answer,
       status,
+      thinking,
       save,
       renderedAnswer: null,
       renderedStatus: null,
-      pendingAnswer: '',
+      pendingTurn: null,
       frame: null,
     };
   }
@@ -315,16 +323,19 @@ export class ClaudePaneView {
 
     const statusChanged = turn.status !== elements.renderedStatus;
     const answerChanged = turn.answer !== elements.renderedAnswer;
-    if (!statusChanged && !answerChanged) return;
 
     if (turn.status === 'streaming') {
-      if (answerChanged) this.#scheduleAnswer(elements, turn.answer);
+      // Thinking streams while the Answer is still empty, so every change
+      // goes through the frame (#16).
+      this.#scheduleStreaming(elements, turn, answerChanged);
     } else {
-      // A final status renders at once; a pending frame would be stale.
-      this.#cancelFrame(elements);
-      this.#renderAnswer(elements, turn.answer, turn.status);
+      if (statusChanged || answerChanged || elements.pendingTurn !== null) {
+        // A final status renders at once; a pending frame would be stale.
+        this.#cancelFrame(elements);
+        this.#renderAnswer(elements, turn.answer, turn.status);
+      }
+      elements.thinking.update(turn, this.#deps.showThinking(), Date.now());
     }
-
     if (statusChanged) {
       elements.renderedStatus = turn.status;
       let status = '';
@@ -337,23 +348,36 @@ export class ClaudePaneView {
     }
   }
 
-  /** Renders a streaming Answer at most once per animation frame, with its latest text. */
-  #scheduleAnswer(elements: TurnElements, answer: string): void {
-    elements.pendingAnswer = answer;
+  /**
+   * Renders a streaming turn (its Answer and its Thinking, #16) at most once
+   * per animation frame, with its latest state.
+   */
+  #scheduleStreaming(elements: TurnElements, turn: Turn, answerChanged: boolean): void {
+    elements.pendingTurn = turn;
+    // The empty-Answer placeholder is plain text, so it needs no frame.
+    if (answerChanged && turn.answer === '') this.#renderAnswer(elements, '', 'streaming');
     if (elements.frame !== null) return;
     const win = this.#doc.defaultView;
-    // The empty-Answer placeholder is plain text, so it needs no frame.
-    if (answer === '' || !win) {
-      this.#renderAnswer(elements, answer, 'streaming');
+    if (!win) {
+      this.#renderPending(elements);
       return;
     }
     elements.frame = win.requestAnimationFrame(() => {
       elements.frame = null;
-      this.#renderAnswer(elements, elements.pendingAnswer, 'streaming');
+      this.#renderPending(elements);
     });
   }
 
+  #renderPending(elements: TurnElements): void {
+    const turn = elements.pendingTurn;
+    elements.pendingTurn = null;
+    if (!turn) return;
+    this.#renderAnswer(elements, turn.answer, 'streaming');
+    elements.thinking.update(turn, this.#deps.showThinking(), Date.now());
+  }
+
   #cancelFrame(elements: TurnElements): void {
+    elements.pendingTurn = null;
     if (elements.frame === null) return;
     this.#doc.defaultView?.cancelAnimationFrame(elements.frame);
     elements.frame = null;

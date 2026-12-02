@@ -5,3 +5,5 @@ node_modules/
 .zotero-dev/
 # KaTeX CSS, fonts and licence, copied by scripts/copy-katex-assets.mjs (prebuild/prestart)
 addon/content/katex/
+# vitest cache and type-check output
+.vitest/
