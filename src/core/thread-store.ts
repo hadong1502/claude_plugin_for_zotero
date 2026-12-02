@@ -80,22 +80,25 @@ export class ThreadStore {
     });
   }
 
-  finish(key: ThreadKey, turnId: string, sessionId: string): void {
+  finish(key: ThreadKey, turnId: string, sessionId: string, now?: number): void {
     this.#update(key, turnId, (turn, thread) => {
+      markEnded(turn, now);
       turn.status = 'done';
       thread.sessionId = sessionId;
     });
   }
 
   /** Marks the turn stopped, keeping the partial Answer. */
-  stop(key: ThreadKey, turnId: string): void {
+  stop(key: ThreadKey, turnId: string, now?: number): void {
     this.#update(key, turnId, (turn) => {
+      markEnded(turn, now);
       turn.status = 'stopped';
     });
   }
 
-  fail(key: ThreadKey, turnId: string, kind: ErrorKind, message: string): void {
+  fail(key: ThreadKey, turnId: string, kind: ErrorKind, message: string, now?: number): void {
     this.#update(key, turnId, (turn) => {
+      markEnded(turn, now);
       turn.status = 'error';
       turn.error = { kind, message };
     });
@@ -185,4 +188,11 @@ function copyThinking(thinking: TurnThinking): TurnThinking {
       part.kind === 'step' ? { ...part, target: { ...part.target } } : { ...part },
     ),
   };
+}
+
+/** Records when a turn with Thinking ended, once (#16). */
+function markEnded(turn: Turn, now: number | undefined): void {
+  if (turn.thinking && turn.thinking.endedAt === undefined && now !== undefined) {
+    turn.thinking.endedAt = now;
+  }
 }

@@ -24,8 +24,6 @@ export class ThinkingSection {
   readonly #body: HTMLElement;
   /** The user's last toggle; undefined until they press it. */
   #userOpen: boolean | undefined;
-  /** When this section first saw the turn ended, so its summary time stays put. */
-  #endedAt: number | undefined;
   #last: { turn: Turn; enabled: boolean } | undefined;
 
   constructor(make: MakeElement, prefix: string) {
@@ -56,12 +54,11 @@ export class ThinkingSection {
       return;
     }
     this.element.hidden = false;
-    if (turn.status !== 'streaming') this.#endedAt ??= now;
     const open = thinkingOpen(turn, this.#userOpen);
     const title = thinkingTitle(thinking);
     const label = open
       ? title
-      : thinkingSummary(thinking, turn.status === 'streaming' ? now : (this.#endedAt ?? now)) || title;
+      : thinkingSummary(thinking, now) || title;
     setText(this.#arrow, open ? '▾' : '▸');
     setText(this.#label, label);
     this.#toggle.setAttribute('aria-expanded', String(open));

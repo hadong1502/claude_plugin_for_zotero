@@ -89,7 +89,7 @@ function donePhrase(target: StepTarget): string {
 export function thinkingSummary(t: TurnThinking, now: number): string {
   const pieces: string[] = [];
   if (t.parts.some((p) => p.kind === 'text')) {
-    const seconds = Math.max(1, Math.round(((t.answerStartedAt ?? now) - t.startedAt) / 1000));
+    const seconds = Math.max(1, Math.round(((t.answerStartedAt ?? t.endedAt ?? now) - t.startedAt) / 1000));
     pieces.push(`Thought for ${seconds} s`);
   }
   let failed = 0;

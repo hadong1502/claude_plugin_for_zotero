@@ -106,7 +106,7 @@ export class AskController {
       // Stop or Clear during the paper load: nothing else is consumed or started.
       if (run.discarded) return;
       if (run.cancelRequested) {
-        store.stop(key, turnId);
+        store.stop(key, turnId, this.#now());
         return;
       }
       const { showThinking, ...answerSettings } = this.#deps.settings();
@@ -133,13 +133,13 @@ export class AskController {
         const runner = await runnerReady;
         if (run.discarded) return;
         if (!runner) {
-          store.fail(key, turnId, 'cli-not-found', '');
+          store.fail(key, turnId, 'cli-not-found', '', this.#now());
           return;
         }
         if (run.cancelRequested) {
           // Stopped before the runner existed: a runner ignores cancel() until
           // its stream is read, so never start it.
-          store.stop(key, turnId);
+          store.stop(key, turnId, this.#now());
           return;
         }
         run.runner = runner;
@@ -153,7 +153,7 @@ export class AskController {
           this.#rememberDenials(runner, request.readableFiles);
         }
       } catch (err) {
-        if (!run.discarded) store.fail(key, turnId, 'failed', String(err));
+        if (!run.discarded) store.fail(key, turnId, 'failed', String(err), this.#now());
       }
     } finally {
       if (this.#runs.get(key) === run) this.#runs.delete(key);
@@ -242,11 +242,11 @@ export class AskController {
         store.settleStep(key, turnId, event.id, event.ok, event.error);
         return false;
       case 'done':
-        store.finish(key, turnId, event.sessionId);
+        store.finish(key, turnId, event.sessionId, this.#now());
         return true;
       case 'error':
-        if (event.kind === 'cancelled') store.stop(key, turnId);
-        else store.fail(key, turnId, event.kind, event.message);
+        if (event.kind === 'cancelled') store.stop(key, turnId, this.#now());
+        else store.fail(key, turnId, event.kind, event.message, this.#now());
         return true;
     }
   }

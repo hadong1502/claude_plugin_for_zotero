@@ -91,12 +91,13 @@ describe('shared types (src/core/types)', () => {
   });
 
   // #16: a turn's Thinking.
-  it('TurnThinking carries parts, a start time and an optional Answer start time', () => {
+  it('TurnThinking carries parts, a start time and optional Answer start and end times', () => {
     type Subject = import('../../src/core/types').TurnThinking;
     expectTypeOf<Subject>().toEqualTypeOf<{
       parts: ThinkingPart[];
       startedAt: number;
       answerStartedAt?: number;
+      endedAt?: number;
     }>();
   });
 
@@ -338,19 +339,21 @@ describe('Thread Store (src/core/thread-store)', () => {
   it('ThreadStore.finish takes key, turn id and session id', () => {
     type Subject = import('../../src/core/thread-store').ThreadStore['finish'];
     expectTypeOf<Subject>().toEqualTypeOf<
-      (key: ThreadKey, turnId: string, sessionId: string) => void
+      (key: ThreadKey, turnId: string, sessionId: string, now?: number) => void
     >();
   });
 
   it('ThreadStore.stop takes key and turn id', () => {
     type Subject = import('../../src/core/thread-store').ThreadStore['stop'];
-    expectTypeOf<Subject>().toEqualTypeOf<(key: ThreadKey, turnId: string) => void>();
+    expectTypeOf<Subject>().toEqualTypeOf<
+      (key: ThreadKey, turnId: string, now?: number) => void
+    >();
   });
 
   it('ThreadStore.fail takes key, turn id, error kind and message', () => {
     type Subject = import('../../src/core/thread-store').ThreadStore['fail'];
     expectTypeOf<Subject>().toEqualTypeOf<
-      (key: ThreadKey, turnId: string, kind: ErrorKind, message: string) => void
+      (key: ThreadKey, turnId: string, kind: ErrorKind, message: string, now?: number) => void
     >();
   });
 

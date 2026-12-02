@@ -49,6 +49,8 @@ export interface TurnThinking {
   startedAt: number;
   /** ms timestamp of the first Answer text after the first part; absent until then. */
   answerStartedAt?: number;
+  /** ms timestamp when the turn finished, stopped or failed; set once (#16). */
+  endedAt?: number;
 }
 
 /** A prompt content block: text, or a base64-encoded PNG picture. */
