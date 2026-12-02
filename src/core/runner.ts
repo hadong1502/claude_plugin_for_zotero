@@ -121,12 +121,14 @@ export class ClaudeRunner {
             yield { type: 'thinking', text: event.text };
           } else if (event.kind === 'tool-use') {
             // Only Reads become steps; the plugin's Claude has no other tools (#16).
-            if (event.name === 'Read') {
+            // A Read without a usable file_path yields no step.
+            const { file_path: path, pages } = event.input;
+            if (event.name === 'Read' && typeof path === 'string' && path !== '') {
               stepIds.add(event.id);
-              const { file_path: path, pages } = event.input;
+              const usable = typeof pages === 'string' || (typeof pages === 'number' && Number.isFinite(pages));
               yield {
                 type: 'step',
-                step: { id: event.id, path: String(path), pages: pages === undefined ? undefined : String(pages) },
+                step: { id: event.id, path, pages: usable ? String(pages) : undefined },
               };
             }
           } else if (event.kind === 'tool-result') {
